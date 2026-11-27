@@ -1,4 +1,4 @@
-# Zortrax M300 Plus → Klipper (Option B: 100% Stock Hardware)
+# Zortrax M300 Plus → Klipper 100% Stock Hardware
 
 Complete, debugged Klipper conversion kit for **Zortrax M300 Plus** retaining 100% of the original hardware:
 - **Host SBC:** Stock Allwinner A33 (`A33-Core3`) running Armbian + Klipper + Moonraker + Mainsail + KlipperScreen on the original 3.97" MIPI LCD (`MTF0397SWI-06XBL` / `OTM8019A`) + `FT6236` touchscreen.
