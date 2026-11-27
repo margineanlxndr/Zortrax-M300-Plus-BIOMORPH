@@ -12,11 +12,13 @@ set -euo pipefail
 
 DATA_DIR="${1:-/boot}"
 BACKUP_DIR="${2:-/root/zortrax_emmc_backup}"
+EMMC_DEV="${3:-/dev/mmcblk2}"
 UBOOT_BIN="${DATA_DIR}/u-boot-dtb.bin"
 ENV_IMG="${DATA_DIR}/sunxi_env.img"
-EMMC_FAT="/dev/mmcblk2p2"
-EMMC_ENV="/dev/mmcblk2p5"
+EMMC_FAT="${EMMC_DEV}p2"
+EMMC_ENV="${EMMC_DEV}p5"
 MNT_FAT="/mnt/zortrax_fat16"
+MAX_ENV_SIZE=131072
 
 if [[ $EUID -ne 0 ]]; then
   echo "[ERROR] Run as root (sudo $0)" >&2
@@ -64,6 +66,10 @@ umount "$MNT_FAT"
 trap - EXIT
 
 ENV_SIZE=$(stat -c%s "$ENV_IMG")
+if [[ "$ENV_SIZE" -lt 2048 || "$ENV_SIZE" -gt "$MAX_ENV_SIZE" ]]; then
+  echo "[ERROR] Invalid sunxi_env.img size (${ENV_SIZE} bytes; expected 2048..${MAX_ENV_SIZE}). Aborting!" >&2
+  exit 1
+fi
 echo "[4/5] Writing chainloader env ($ENV_IMG, ${ENV_SIZE} bytes) to $EMMC_ENV..."
 dd if="$ENV_IMG" of="$EMMC_ENV" bs=1K conv=fsync status=progress
 sync
