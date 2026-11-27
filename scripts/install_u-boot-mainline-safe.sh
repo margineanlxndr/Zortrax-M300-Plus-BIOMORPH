@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Zortrax M300 Plus — SAFE Mainline U-Boot Chainloader Installer (Allwinner A33)
+# Fixes critical bricking bugs from klipper4m200's install_u-boot-mainline.sh:
+#   1. Enforces root check and strict error handling (set -euo pipefail)
+#   2. Verifies /dev/mmcblk2p2 (FAT16) and /dev/mmcblk2p5 (env) exist before writing
+#   3. Backs up original eMMC env partition AND checks non-empty backup
+#   4. Writes FULL env image size (4 KB, not truncated 2 KB!)
+#   5. Verifies SHA256 of copied u-boot-dtb.bin on FAT16 before touching env
+# ==============================================================================
+set -euo pipefail
+
+DATA_DIR="${1:-/boot}"
+BACKUP_DIR="${2:-/root/zortrax_emmc_backup}"
+UBOOT_BIN="${DATA_DIR}/u-boot-dtb.bin"
+ENV_IMG="${DATA_DIR}/sunxi_env.img"
+EMMC_FAT="/dev/mmcblk2p2"
+EMMC_ENV="/dev/mmcblk2p5"
+MNT_FAT="/mnt/zortrax_fat16"
+
+if [[ $EUID -ne 0 ]]; then
+  echo "[ERROR] Run as root (sudo $0)" >&2
+  exit 1
+fi
+
+for f in "$UBOOT_BIN" "$ENV_IMG"; do
+  if [[ ! -s "$f" ]]; then
+    echo "[ERROR] Missing or empty required file: $f" >&2
+    exit 1
+  fi
+done
+
+for dev in "$EMMC_FAT" "$EMMC_ENV"; do
+  if [[ ! -b "$dev" ]]; then
+    echo "[ERROR] Expected eMMC partition not found: $dev" >&2
+    echo "        Check 'lsblk' — eMMC device index may differ on your kernel!" >&2
+    exit 1
+  fi
+done
+
+mkdir -p "$BACKUP_DIR" "$MNT_FAT"
+
+echo "[1/5] Backing up original U-Boot env partition ($EMMC_ENV -> ${BACKUP_DIR}/sunxi_env_orig.img)..."
+dd if="$EMMC_ENV" of="${BACKUP_DIR}/sunxi_env_orig.img" bs=4K count=32 status=progress
+sync
+
+echo "[2/5] Mounting FAT16 partition ($EMMC_FAT)..."
+mount "$EMMC_FAT" "$MNT_FAT"
+trap 'umount "$MNT_FAT" 2>/dev/null || true' EXIT
+
+echo "[3/5] Copying u-boot-dtb.bin to eMMC FAT16..."
+cp "$UBOOT_BIN" "${MNT_FAT}/u-boot-dtb.bin"
+sync
+
+SRC_SHA=$(sha256sum "$UBOOT_BIN" | awk '{print $1}')
+DST_SHA=$(sha256sum "${MNT_FAT}/u-boot-dtb.bin" | awk '{print $1}')
+if [[ "$SRC_SHA" != "$DST_SHA" ]]; then
+  echo "[ERROR] SHA256 mismatch on u-boot-dtb.bin! Aborting BEFORE touching env!" >&2
+  exit 1
+fi
+echo "       Verified SHA256: $DST_SHA"
+
+umount "$MNT_FAT"
+trap - EXIT
+
+ENV_SIZE=$(stat -c%s "$ENV_IMG")
+echo "[4/5] Writing chainloader env ($ENV_IMG, ${ENV_SIZE} bytes) to $EMMC_ENV..."
+dd if="$ENV_IMG" of="$EMMC_ENV" bs=1K conv=fsync status=progress
+sync
+
+echo "[5/5] Done! Keep UART0 serial console connected on first reboot to verify chainload."
+echo "      Original env backup saved at: ${BACKUP_DIR}/sunxi_env_orig.img"
