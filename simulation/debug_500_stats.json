@@ -1,0 +1,59 @@
+{
+  "BASELINE_500": {
+    "timestamp": "2026-11-27T12:52:46",
+    "n_runs": 500,
+    "seed": 5002026,
+    "outcomes": {
+      "SUBTLE_BUG": 413,
+      "BUG_FOUND": 87
+    },
+    "reasons": {
+      "PRIME_LINE_OVEREXTRUDE": 413,
+      "END_PRINT_COLD_EXTRUDE_CRASH": 87
+    },
+    "hits": {
+      "ENDSTOP_REV1": 69,
+      "AD8495_VREF_MISMATCH": 149,
+      "LCD_REINIT_OK": 310,
+      "PRIME_LINE_OVEREXTRUDE": 500,
+      "EXTRUDER_48STEP": 120,
+      "FILAMENT_DOUBLE_PAUSE": 82,
+      "DIRTY_NOZZLE": 68,
+      "END_PRINT_COLD_EXTRUDE_CRASH": 87,
+      "FAT16_CORRUPT_BLOCKED": 32,
+      "ENV_OVERSIZE_BLOCKED": 17,
+      "UART2_RETRANSMIT_OK": 19
+    }
+  },
+  "POST_FIX_500": {
+    "timestamp": "2026-11-27T12:53:16",
+    "n_runs": 500,
+    "seed": 5002026,
+    "outcomes": {
+      "CAUGHT_SAFELY": 140,
+      "CALIBRATION_WARN": 181,
+      "PASS": 179
+    },
+    "reasons": {
+      "ENDSTOP_REV1_MISMATCH": 64,
+      "AD8495_VREF_OFFSET": 114,
+      "NONE": 179,
+      "DIRTY_NOZZLE_PROBE_MISS": 28,
+      "FAT16_CORRUPTION_BLOCKED": 32,
+      "ENV_OVERSIZE_BLOCKED": 16,
+      "EXTRUDER_48STEP_VARIANT": 67
+    },
+    "hits": {
+      "ENDSTOP_REV1": 69,
+      "AD8495_VREF_MISMATCH": 149,
+      "LCD_REINIT_OK": 310,
+      "EXTRUDER_48STEP": 120,
+      "FILAMENT_RUNOUT_CLEAN": 82,
+      "DIRTY_NOZZLE": 68,
+      "END_PRINT_COLD_SAFE": 87,
+      "FAT16_CORRUPT_BLOCKED": 32,
+      "ENV_OVERSIZE_BLOCKED": 17,
+      "UART2_RETRANSMIT_OK": 19
+    }
+  }
+}

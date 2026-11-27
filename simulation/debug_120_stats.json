@@ -1,0 +1,59 @@
+{
+  "BASELINE": {
+    "label": "BASELINE",
+    "timestamp": "2026-11-27T12:27:51",
+    "n_runs": 120,
+    "seed": 20261127,
+    "outcomes": {
+      "BUG_FOUND": 116,
+      "CRITICAL_BUG": 4
+    },
+    "primary_failures": {
+      "TOUCH_MATRIX_MISSING": 46,
+      "START_PRINT_MISSING_MESH_CRASH": 70,
+      "END_PRINT_Z_OOB_HEATERS_ON": 4
+    },
+    "subsystem_hits": {
+      "STM32": 114,
+      "THERMAL": 71,
+      "EXTRUDER": 29,
+      "PROBE": 24,
+      "LCD": 82,
+      "TOUCH": 120,
+      "MACRO/START_PRINT": 72,
+      "A33/eMMC": 41,
+      "UART2": 30,
+      "ENDSTOP": 19,
+      "MACRO/END_PRINT": 4
+    }
+  },
+  "POST_FIX": {
+    "label": "POST_FIX",
+    "timestamp": "2026-11-27T12:28:49",
+    "n_runs": 120,
+    "seed": 20261127,
+    "outcomes": {
+      "CALIBRATION_WARN": 49,
+      "CAUGHT_SAFELY": 37,
+      "PASS": 34
+    },
+    "primary_failures": {
+      "EXTRUDER_48STEP_VARIANT": 13,
+      "AD8495_VREF_OFFSET": 36,
+      "FAT16_CORRUPTION_BLOCKED": 14,
+      "NONE": 34,
+      "ENDSTOP_REV1_MISMATCH": 16,
+      "DIRTY_NOZZLE_PROBE_MISS": 7
+    },
+    "subsystem_hits": {
+      "STM32": 114,
+      "EXTRUDER": 29,
+      "PROBE": 24,
+      "LCD": 82,
+      "THERMAL": 49,
+      "A33/eMMC": 14,
+      "UART2": 30,
+      "ENDSTOP": 19
+    }
+  }
+}
