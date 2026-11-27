@@ -19,7 +19,7 @@
     "cooling_tube_retraction": "91.5",
     "default_bed_type": "",
     "default_filament_profile": [
-        "Z-ABS"
+        "Z-ABS @Zortrax Plus"
     ],
     "default_nozzle_volume_type": [
         "Standard"
