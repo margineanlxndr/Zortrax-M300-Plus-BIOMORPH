@@ -1,0 +1,52 @@
+{
+  "type": "machine",
+  "name": "Zortrax M300 Plus 0.4 nozzle (Level 0 - Stock FW)",
+  "from": "User",
+  "inherits": "MyMarlin 0.4 nozzle",
+  "gcode_flavor": "marlin",
+  "printable_area": [
+    "0x0",
+    "300x0",
+    "300x300",
+    "0x300"
+  ],
+  "printable_height": "300",
+  "nozzle_diameter": [
+    "0.4"
+  ],
+  "retraction_length": [
+    "2.5"
+  ],
+  "retraction_speed": [
+    "35"
+  ],
+  "deretraction_speed": [
+    "35"
+  ],
+  "machine_max_speed_x": [
+    "150"
+  ],
+  "machine_max_speed_y": [
+    "150"
+  ],
+  "machine_max_speed_z": [
+    "15"
+  ],
+  "machine_max_speed_e": [
+    "45"
+  ],
+  "machine_max_acceleration_x": [
+    "1200"
+  ],
+  "machine_max_acceleration_y": [
+    "1200"
+  ],
+  "machine_max_acceleration_z": [
+    "100"
+  ],
+  "machine_max_acceleration_e": [
+    "1000"
+  ],
+  "machine_start_gcode": "; ===== ORCA METADATA BEGIN =====\n; printer=Zortrax M300 Plus\n; material=[filament_type]\n; layer_height=[layer_height]\n; infill=[sparse_infill_density]\n; ===== ORCA METADATA END =====\nG90\nM83\nM140 S[bed_temperature_initial_layer_single]\nM104 S[nozzle_temperature_initial_layer]\nG28\nM190 S[bed_temperature_initial_layer_single]\nM109 S[nozzle_temperature_initial_layer]\nG1 X10 Y10 Z0.3 F1800\nG1 X120 E9.0 F1000\nG92 E0\n",
+  "machine_end_gcode": "G92 E0\nG1 E-3.0 F1800\nM104 S0\nM140 S0\nM107\nG90\nG1 X10 Y290 F3000\n"
+}
