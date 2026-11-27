@@ -42,9 +42,15 @@ done
 
 mkdir -p "$BACKUP_DIR" "$MNT_FAT"
 
-echo "[1/5] Backing up original U-Boot env partition ($EMMC_ENV -> ${BACKUP_DIR}/sunxi_env_orig.img)..."
-dd if="$EMMC_ENV" of="${BACKUP_DIR}/sunxi_env_orig.img" bs=4K count=32 status=progress
-sync
+echo "[1/6] Backing up original U-Boot env partition..."
+if [[ ! -f "${BACKUP_DIR}/sunxi_env_orig.img" ]]; then
+  dd if="$EMMC_ENV" of="${BACKUP_DIR}/sunxi_env_orig.img" bs=4K count=32 status=progress
+  sync
+else
+  echo "       Preserving existing factory backup at ${BACKUP_DIR}/sunxi_env_orig.img (saving timestamped copy)"
+  dd if="$EMMC_ENV" of="${BACKUP_DIR}/sunxi_env_$(date +%Y%m%d_%H%M%S).img" bs=4K count=32 status=progress
+  sync
+fi
 
 echo "[2/5] Mounting FAT16 partition ($EMMC_FAT)..."
 mount "$EMMC_FAT" "$MNT_FAT"
@@ -70,9 +76,20 @@ if [[ "$ENV_SIZE" -lt 2048 || "$ENV_SIZE" -gt "$MAX_ENV_SIZE" ]]; then
   echo "[ERROR] Invalid sunxi_env.img size (${ENV_SIZE} bytes; expected 2048..${MAX_ENV_SIZE}). Aborting!" >&2
   exit 1
 fi
-echo "[4/5] Writing chainloader env ($ENV_IMG, ${ENV_SIZE} bytes) to $EMMC_ENV..."
+echo "[4/6] Writing chainloader env ($ENV_IMG, ${ENV_SIZE} bytes) to $EMMC_ENV..."
 dd if="$ENV_IMG" of="$EMMC_ENV" bs=1K conv=fsync status=progress
 sync
 
-echo "[5/5] Done! Keep UART0 serial console connected on first reboot to verify chainload."
+echo "[5/6] Verifying eMMC env read-back SHA256..."
+ENV_SRC_SHA=$(sha256sum "$ENV_IMG" | awk '{print $1}')
+ENV_READBACK_SHA=$(dd if="$EMMC_ENV" bs=1 count="$ENV_SIZE" status=none | sha256sum | awk '{print $1}')
+if [[ "$ENV_SRC_SHA" != "$ENV_READBACK_SHA" ]]; then
+  echo "[ERROR] eMMC env read-back SHA256 mismatch! Restoring factory backup immediately!" >&2
+  dd if="${BACKUP_DIR}/sunxi_env_orig.img" of="$EMMC_ENV" bs=4K conv=fsync status=progress
+  sync
+  exit 1
+fi
+echo "       Verified eMMC env SHA256: $ENV_READBACK_SHA"
+
+echo "[6/6] Done! Keep UART0 serial console connected on first reboot to verify chainload."
 echo "      Original env backup saved at: ${BACKUP_DIR}/sunxi_env_orig.img"
