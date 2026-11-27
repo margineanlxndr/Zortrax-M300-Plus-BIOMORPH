@@ -25,14 +25,42 @@ REF_BUNDLE = pathlib.Path(
 PRINTERS = [
     {
         "model": "Zortrax M300 Plus",
+        "preset_name": "Zortrax M300 Plus 0.8 nozzle",
+        "nozzle": "0.8",
+        "bed_x": 300,
+        "bed_y": 300,
+        "bed_z": 300,
+        "max_speed_xy": 150,
+        "max_accel_xy": 1200,
+        "retract_len": "2.8",
+        "prime_z": "0.5",
+        "prime_x_end": 120,
+        "prime_e": "22.0",
+        "default_proc": "0.40mm Standard",
+        "line_widths": ("0.85", "0.90", "0.85", "0.88", "0.90"),
+        "processes": [
+            # (label, lh, flh, walls, top_bot, outer_spd, inner_spd, accel)
+            # Speeds tuned to keep stock Zortrax hotend volumetric flow <= 15 mm3/s!
+            ("0.30mm Fine",     "0.30", "0.36", "3", "4", "35", "50",  "800"),
+            ("0.40mm Standard", "0.40", "0.45", "3", "3", "30", "45",  "900"),
+            ("0.60mm Draft",    "0.60", "0.55", "2", "3", "25", "35", "1000"),
+        ],
+    },
+    {
+        "model": "Zortrax M300 Plus",
         "preset_name": "Zortrax M300 Plus 0.4 nozzle",
+        "nozzle": "0.4",
         "bed_x": 300,
         "bed_y": 300,
         "bed_z": 300,
         "max_speed_xy": 150,
         "max_accel_xy": 1200,
         "retract_len": "2.5",
+        "prime_z": "0.3",
         "prime_x_end": 120,
+        "prime_e": "9.0",
+        "default_proc": "0.19mm Standard",
+        "line_widths": None,
         "processes": [
             ("0.14mm Fine",     "0.14", "0.20", "4", "5", "40", "65",  "800"),
             ("0.19mm Standard", "0.19", "0.24", "3", "4", "55", "90", "1000"),
@@ -43,13 +71,18 @@ PRINTERS = [
     {
         "model": "Zortrax M200 Plus",
         "preset_name": "Zortrax M200 Plus 0.4 nozzle",
+        "nozzle": "0.4",
         "bed_x": 200,
         "bed_y": 200,
         "bed_z": 180,
         "max_speed_xy": 150,
         "max_accel_xy": 1500,
         "retract_len": "2.2",
+        "prime_z": "0.3",
         "prime_x_end": 100,
+        "prime_e": "9.0",
+        "default_proc": "0.19mm Standard",
+        "line_widths": None,
         "processes": [
             ("0.09mm Ultra",    "0.09", "0.18", "4", "6", "35", "55",  "700"),
             ("0.14mm Fine",     "0.14", "0.20", "4", "5", "45", "70",  "900"),
@@ -102,7 +135,7 @@ def clamp_temp_list(lst, hi):
 def build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils):
     pname = spec["preset_name"]
     bx, by, bz = spec["bed_x"], spec["bed_y"], spec["bed_z"]
-    default_proc = f"0.19mm Standard @{pname}"
+    default_proc = f"{spec['default_proc']} @{pname}"
     compat_all = [p["preset_name"] for p in PRINTERS]
 
     # 1. Machine JSON
@@ -117,7 +150,7 @@ def build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils):
     pr["default_print_profile"] = default_proc
     pr["default_filament_profile"] = ["Z-ABS @Zortrax Plus"]
     pr["gcode_flavor"] = "marlin"
-    pr["nozzle_diameter"] = ["0.4"]
+    pr["nozzle_diameter"] = [spec["nozzle"]]
     pr["retraction_length"] = [spec["retract_len"]]
     pr["retraction_speed"] = ["35"]
     pr["deretraction_speed"] = ["35"]
@@ -132,6 +165,7 @@ def build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils):
     pr["machine_start_gcode"] = (
         "; ===== ORCA METADATA BEGIN =====\n"
         f"; printer={spec['model']}\n"
+        f"; nozzle_diameter={spec['nozzle']}\n"
         "; material=[filament_type]\n"
         "; layer_height=[layer_height]\n"
         "; infill=[sparse_infill_density]\n"
@@ -143,8 +177,8 @@ def build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils):
         "G28\n"
         "M190 S[bed_temperature_initial_layer_single]\n"
         "M109 S[nozzle_temperature_initial_layer]\n"
-        "G1 X10 Y10 Z0.3 F1800\n"
-        f"G1 X{spec['prime_x_end']} E9.0 F1000\n"
+        f"G1 X10 Y10 Z{spec['prime_z']} F1800\n"
+        f"G1 X{spec['prime_x_end']} E{spec['prime_e']} F900\n"
         "G92 E0\n"
     )
     pr["machine_end_gcode"] = (
@@ -157,7 +191,7 @@ def build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils):
         f"G1 X10 Y{by - 10} F3000\n"
     )
 
-    # 2. Process JSONs (4 Z-SUITE layer heights)
+    # 2. Process JSONs
     proc_entries = {}
     for label, lh, flh, walls, top_bot, outer_spd, inner_spd, accel in spec["processes"]:
         proc_name = f"{label} @{pname}"
@@ -175,6 +209,15 @@ def build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils):
         pc["sparse_infill_speed"] = inner_spd
         pc["default_acceleration"] = accel
         pc["enable_support"] = "0"
+        if spec.get("line_widths"):
+            lw, lw1, lwo, lwi, lwinf = spec["line_widths"]
+            pc["line_width"] = lw
+            pc["initial_layer_line_width"] = lw1
+            pc["outer_wall_line_width"] = lwo
+            pc["inner_wall_line_width"] = lwi
+            pc["sparse_infill_line_width"] = lwinf
+            pc["internal_solid_infill_line_width"] = lwi
+            pc["top_surface_line_width"] = lwo
         proc_entries[f"process/{proc_name}.json"] = pc
 
     # 3. Filament JSONs — ALL official Z-SUITE materials + Z-ABS / Z-ABS 2 / External ABS
