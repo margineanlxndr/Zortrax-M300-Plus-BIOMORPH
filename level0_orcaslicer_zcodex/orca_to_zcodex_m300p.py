@@ -154,6 +154,13 @@ def convert_gcode_to_zcode(gcode_text: str, profile: dict) -> Tuple[bytes, dict]
     lines = gcode_text.splitlines()
     meta = parse_orca_metadata(lines)
 
+    # Auto-detect M200 Plus (200x200x180) vs M300 Plus (300x300x300) from ORCA METADATA header
+    profile = dict(profile)
+    header_scan = "\n".join(lines[:40]).lower()
+    if "m200 plus" in header_scan or "m200plus" in header_scan:
+        profile["printer_name"] = "Zortrax M200 Plus"
+        profile["bed_size_mm"] = [200.0, 200.0, 180.0]
+
     steps = profile["steps_per_mm"]
     bed_x, bed_y, bed_z = profile["bed_size_mm"]
 
