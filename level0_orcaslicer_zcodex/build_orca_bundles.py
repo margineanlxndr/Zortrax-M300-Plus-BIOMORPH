@@ -4,11 +4,9 @@ Generate 1-click importable OrcaSlicer .orca_printer bundles for:
   1. Zortrax M300 Plus (300 x 300 x 300 mm, 0.4 mm nozzle)
   2. Zortrax M200 Plus (200 x 200 x 180 mm, 0.4 mm nozzle)
 
-Each .orca_printer bundle contains:
-  - printer/<name>.json
-  - process/0.14mm Fine, 0.19mm Standard, 0.29mm Draft
-  - filament/Z-ABS, Z-ULTRAT, Z-PETG, Z-PLA, Z-HIPS, Z-ASA Pro, Z-GLASS, External PLA
-  - bundle_structure.json (native OrcaSlicer 'Import Configs' format)
+Imports ALL 30 Z-SUITE single-extruder material profiles (16 Zortrax native +
+14 External materials, clamped safely to M200+/M300+ stock 290C / 105C limits)
+plus 4 Z-SUITE layer-height process profiles per printer!
 """
 import copy
 import json
@@ -35,6 +33,12 @@ PRINTERS = [
         "max_accel_xy": 1200,
         "retract_len": "2.5",
         "prime_x_end": 120,
+        "processes": [
+            ("0.14mm Fine",     "0.14", "0.20", "4", "5", "40", "65",  "800"),
+            ("0.19mm Standard", "0.19", "0.24", "3", "4", "55", "90", "1000"),
+            ("0.29mm Draft",    "0.29", "0.30", "3", "3", "65", "110", "1200"),
+            ("0.39mm Fast",     "0.39", "0.35", "2", "3", "70", "120", "1200"),
+        ],
     },
     {
         "model": "Zortrax M200 Plus",
@@ -46,41 +50,60 @@ PRINTERS = [
         "max_accel_xy": 1500,
         "retract_len": "2.2",
         "prime_x_end": 100,
+        "processes": [
+            ("0.09mm Ultra",    "0.09", "0.18", "4", "6", "35", "55",  "700"),
+            ("0.14mm Fine",     "0.14", "0.20", "4", "5", "45", "70",  "900"),
+            ("0.19mm Standard", "0.19", "0.24", "3", "4", "55", "90", "1100"),
+            ("0.29mm Draft",    "0.29", "0.30", "3", "3", "65", "110", "1300"),
+        ],
     },
 ]
 
-PROCESS_SPECS = [
-    ("0.14mm Fine", "0.14", "0.20", "4", "4", "40", "65", "800"),
-    ("0.19mm Standard", "0.19", "0.24", "3", "4", "55", "90", "1000"),
-    ("0.29mm Draft", "0.29", "0.30", "3", "3", "65", "110", "1200"),
+# Extra native Z-SUITE M200+/M300+ ABS profiles not present in Inventure bundle
+EXTRA_ZSUITE_ABS = [
+    ("Z-ABS",        "ABS", 275, 280, 80, 85, 0, 20, 4),
+    ("Z-ABS 2",      "ABS", 275, 280, 80, 85, 0, 20, 4),
+    ("External ABS", "ABS", 265, 270, 85, 90, 0, 20, 4),
 ]
 
-# Tuned for Zortrax M200 Plus / M300 Plus stock hotend & 12V cooling fans (max 50% fan on ABS/PETG!)
-FILAMENT_SPECS = [
-    # (name, type, nozzle, nozzle_first, bed, bed_first, fan_min, fan_max, close_layers, flow, vol_speed)
-    ("Z-ABS",        "ABS",  270, 275,  80,  85,  0, 20, 4, 0.98, 10),
-    ("Z-ULTRAT",     "ABS",  270, 275,  80,  85,  0, 20, 4, 0.98, 10),
-    ("Z-HIPS",       "HIPS", 255, 260,  80,  85,  0, 25, 4, 0.98, 10),
-    ("Z-ASA Pro",    "ASA",  270, 275,  90,  95,  0, 20, 4, 0.98, 10),
-    ("Z-PETG",       "PETG", 240, 245,  70,  75, 15, 40, 3, 0.98, 11),
-    ("Z-GLASS",      "PETG", 245, 250,  70,  75, 15, 40, 3, 0.98, 10),
-    ("Z-PLA",        "PLA",  210, 215,  55,  60, 30, 55, 2, 0.98, 12),
-    ("External PLA", "PLA",  205, 210,  55,  60, 30, 55, 2, 0.98, 12),
-]
+MAX_NOZZLE_C = 290
+MAX_BED_C = 105
 
 
-def load_reference_templates():
+def load_zsuite_filaments_and_templates():
+    zsuite_fils = {}
     with zipfile.ZipFile(REF_BUNDLE, "r") as zf:
         base_printer = json.loads(zf.read("printer/Zortrax Inventure 0.4 nozzle - single.json").decode("utf-8"))
         base_process = json.loads(zf.read("process/0.20mm Standard @Zortrax Inventure 0.4 nozzle - single.json").decode("utf-8"))
         base_filament = json.loads(zf.read("filament/Z-PETG.json").decode("utf-8"))
-    return base_printer, base_process, base_filament
+
+        for n in sorted(zf.namelist()):
+            if not n.startswith("filament/"):
+                continue
+            # Skip dual-extruder soluble supports and 380C PEEK (unsupported on M200+/M300+ 290C hotend)
+            if any(skip in n.upper() for skip in ["SUPPORT", "BVOH", "PEEK"]):
+                continue
+            d = json.loads(zf.read(n).decode("utf-8"))
+            zsuite_fils[d["name"]] = d
+    return base_printer, base_process, base_filament, zsuite_fils
 
 
-def build_bundle(spec, base_printer, base_process, base_filament):
+def clamp_temp_list(lst, hi):
+    out = []
+    for x in lst:
+        try:
+            v = min(hi, int(round(float(x))))
+            out.append(str(v))
+        except Exception:
+            out.append(str(x))
+    return out
+
+
+def build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils):
     pname = spec["preset_name"]
     bx, by, bz = spec["bed_x"], spec["bed_y"], spec["bed_z"]
     default_proc = f"0.19mm Standard @{pname}"
+    compat_all = [p["preset_name"] for p in PRINTERS]
 
     # 1. Machine JSON
     pr = copy.deepcopy(base_printer)
@@ -92,7 +115,7 @@ def build_bundle(spec, base_printer, base_process, base_filament):
     pr["printable_height"] = str(bz)
     pr["best_object_pos"] = f"{bx // 2},{by // 2}"
     pr["default_print_profile"] = default_proc
-    pr["default_filament_profile"] = ["Z-ABS"]
+    pr["default_filament_profile"] = ["Z-ABS @Zortrax Plus"]
     pr["gcode_flavor"] = "marlin"
     pr["nozzle_diameter"] = ["0.4"]
     pr["retraction_length"] = [spec["retract_len"]]
@@ -134,9 +157,9 @@ def build_bundle(spec, base_printer, base_process, base_filament):
         f"G1 X10 Y{by - 10} F3000\n"
     )
 
-    # 2. Process JSONs
+    # 2. Process JSONs (4 Z-SUITE layer heights)
     proc_entries = {}
-    for label, lh, flh, walls, top_bot, outer_spd, inner_spd, accel in PROCESS_SPECS:
+    for label, lh, flh, walls, top_bot, outer_spd, inner_spd, accel in spec["processes"]:
         proc_name = f"{label} @{pname}"
         pc = copy.deepcopy(base_process)
         pc["name"] = proc_name
@@ -154,31 +177,42 @@ def build_bundle(spec, base_printer, base_process, base_filament):
         pc["enable_support"] = "0"
         proc_entries[f"process/{proc_name}.json"] = pc
 
-    # 3. Filament JSONs
+    # 3. Filament JSONs — ALL official Z-SUITE materials + Z-ABS / Z-ABS 2 / External ABS
     fil_entries = {}
-    compat_all = [p["preset_name"] for p in PRINTERS]
-    for fname, ftype, noz, noz1, bed, bed1, fmin, fmax, clayers, flow, vspd in FILAMENT_SPECS:
+    for orig_name, orig_dict in zsuite_fils.items():
+        fl = copy.deepcopy(orig_dict)
+        new_name = f"{orig_name} @Zortrax Plus"
+        fl["name"] = new_name
+        fl["filament_settings_id"] = [new_name]
+        fl["compatible_printers"] = compat_all
+        if "nozzle_temperature" in fl:
+            fl["nozzle_temperature"] = clamp_temp_list(fl["nozzle_temperature"], MAX_NOZZLE_C)
+        if "nozzle_temperature_initial_layer" in fl:
+            fl["nozzle_temperature_initial_layer"] = clamp_temp_list(fl["nozzle_temperature_initial_layer"], MAX_NOZZLE_C)
+        for bk in ["hot_plate_temp", "hot_plate_temp_initial_layer", "textured_plate_temp", "textured_plate_temp_initial_layer", "eng_plate_temp", "eng_plate_temp_initial_layer"]:
+            if bk in fl:
+                fl[bk] = clamp_temp_list(fl[bk], MAX_BED_C)
+        fil_entries[f"filament/{new_name}.json"] = fl
+
+    for fname, ftype, noz, noz1, bed, bed1, fmin, fmax, clayers in EXTRA_ZSUITE_ABS:
         fl = copy.deepcopy(base_filament)
-        fl["name"] = f"{fname} @Zortrax Plus"
-        fl["filament_settings_id"] = [f"{fname} @Zortrax Plus"]
+        new_name = f"{fname} @Zortrax Plus"
+        fl["name"] = new_name
+        fl["filament_settings_id"] = [new_name]
         fl["filament_type"] = [ftype]
         fl["compatible_printers"] = compat_all
         fl["nozzle_temperature"] = [str(noz)]
         fl["nozzle_temperature_initial_layer"] = [str(noz1)]
-        fl["hot_plate_temp"] = [str(bed)]
-        fl["hot_plate_temp_initial_layer"] = [str(bed1)]
-        fl["textured_plate_temp"] = [str(bed)]
-        fl["textured_plate_temp_initial_layer"] = [str(bed1)]
-        fl["eng_plate_temp"] = [str(bed)]
-        fl["eng_plate_temp_initial_layer"] = [str(bed1)]
+        for bk in ["hot_plate_temp", "textured_plate_temp", "eng_plate_temp"]:
+            fl[bk] = [str(bed)]
+        for bk in ["hot_plate_temp_initial_layer", "textured_plate_temp_initial_layer", "eng_plate_temp_initial_layer"]:
+            fl[bk] = [str(bed1)]
         fl["fan_min_speed"] = [str(fmin)]
         fl["fan_max_speed"] = [str(fmax)]
         fl["close_fan_the_first_x_layers"] = [str(clayers)]
-        fl["filament_flow_ratio"] = [str(flow)]
-        fl["filament_max_volumetric_speed"] = [str(vspd)]
-        fil_entries[f"filament/{fname} @Zortrax Plus.json"] = fl
+        fil_entries[f"filament/{new_name}.json"] = fl
 
-    # 4. Write .orca_printer ZIP bundle
+    # 4. Package .orca_printer ZIP bundle
     ts = datetime.now().strftime("%Y%m%d%H%M%S")
     printer_path = f"printer/{pname}.json"
     bundle_meta = {
@@ -187,7 +221,7 @@ def build_bundle(spec, base_printer, base_process, base_filament):
         "printer_preset_name": pname,
         "printer_config": [printer_path],
         "process_config": list(proc_entries.keys()),
-        "filament_config": list(fil_entries.keys()),
+        "filament_config": sorted(fil_entries.keys()),
     }
 
     out_bundle = OUT_DIR / f"{pname}.orca_printer"
@@ -195,20 +229,19 @@ def build_bundle(spec, base_printer, base_process, base_filament):
         zf.writestr(printer_path, json.dumps(pr, indent=4))
         for k, v in proc_entries.items():
             zf.writestr(k, json.dumps(v, indent=4))
-        for k, v in fil_entries.items():
-            zf.writestr(k, json.dumps(v, indent=4))
+        for k in sorted(fil_entries.keys()):
+            zf.writestr(k, json.dumps(fil_entries[k], indent=4))
         zf.writestr("bundle_structure.json", json.dumps(bundle_meta))
 
-    # Also save standalone machine JSON
     standalone = OUT_DIR / f"{pname.replace(' ', '_')}.json"
     standalone.write_text(json.dumps(pr, indent=4), encoding="utf-8")
-    print(f"[OK] Built {out_bundle.name} ({out_bundle.stat().st_size} bytes, {1 + len(proc_entries) + len(fil_entries)} presets)")
+    print(f"[OK] Built {out_bundle.name} ({out_bundle.stat().st_size} bytes: 1 printer + {len(proc_entries)} processes + {len(fil_entries)} Z-SUITE filaments)")
 
 
 def main():
-    base_printer, base_process, base_filament = load_reference_templates()
+    base_printer, base_process, base_filament, zsuite_fils = load_zsuite_filaments_and_templates()
     for spec in PRINTERS:
-        build_bundle(spec, base_printer, base_process, base_filament)
+        build_bundle(spec, base_printer, base_process, base_filament, zsuite_fils)
 
 
 if __name__ == "__main__":
