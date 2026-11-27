@@ -42,10 +42,13 @@ Acest pachet adaptează și **corectează (debug)** conversia completă la Klipp
 - **Rev 2.1 / 2.2** (2 porturi USB, hub USB 2.0 `FE1.1s` + Ethernet Realtek pe USB): funcționează direct fără modificări hardware!
 - **Rev 1.1** (1 singur port USB frontal): necesită tăierea traseului USB0 / lipirea unui port USB sau hub extern (vezi `mandraga/klipper4m200/documentation/devdiary/usb_zortrax.md`).
 
-### Pasul 1.2: Conectare UART0 & intrare în modul FEL
+### Pasul 1.2: Conectare UART0 & intrare în modul FEL (sau ADB via USB fără demontare!)
+- **Shortcut fără demontare (descoperit de `lulek2007` pe EEVblog, Nov 2026):** Pune un fișier gol numit **`networkDebug2-1-3-7.pd`** în root-ul unui stick USB și introdu-l în imprimantă → pornește automat **ADB pe TCP port `5555`** (`adb connect <IP>:5555`, apoi `adb reboot efex` pentru modul FEL!).
+- **Metoda clasică UART0:**
 1. Conectează adaptorul USB-UART 3.3V la conectorul `J5` (UART0) al plăcii A33 (`115200 8N1`).
 2. Conectează cablul USB-A↔USB-A (fără 5V) între PC și portul OTG al plăcii A33.
-3. Pornește imprimanta și apasă rapid tasta **`2`** în terminalul serial UART0 la boot.
+3. Pornește imprimanta și apasă rapid tasta **`2`** în terminalul serial UART0 la boot (sau din U-Boot mainline: `mw.l 0x01f00108 0x5aa5a55a 1; reset`).
+4. **Truc de Unbrick eMMC (`Patrick Areny`):** dacă vreodată `BOOT0` se corupe și placa nu mai intră în FEL, conectează un condensator de **`140 nF`** între rezistența de `33 Ω` de pe linia `EMMC_CLK` și `GND` → A33 ratează eMMC-ul și intră automat în FEL fără să ardă pinul!
 4. Pe PC-ul Linux verifică în `dmesg -w`:
    ```text
    ID 1f3a:efe8 Allwinner Technology sunxi SoC OTG connector in FEL/flashing mode
@@ -195,12 +198,16 @@ Copiază tot folderul `klipper_config/` în `~/printer_data/config/` pe placa A3
    - Încălzește la 210°C, marchează 120 mm pe filament, comandă `G1 E100 F60`, măsoară cât a rămas și calculează:
      `rotation_distance_nou = rotation_distance_vechi * (lungime_extrudata_real / 100)`.
 
-### Test 5: Calibrare PID & Z-Offset
-1. **PID Hotend:** `PID_CALIBRATE HEATER=extruder TARGET=240` → `SAVE_CONFIG`
-2. **PID Pat:** `PID_CALIBRATE HEATER=heater_bed TARGET=90` → `SAVE_CONFIG`
-3. **Calibrare Z (Contact Probe / Z_MAX):**
-   - Curăță bine duza, rulează `G28`, poziționează deasupra centrului (`G1 X150 Y150 F3000`), rulează `PROBE` și folosește `Z_ENDSTOP_CALIBRATE` / `PROBE_CALIBRATE` pentru a seta cu precizie `position_endstop` pe Z și `z_offset`, apoi `SAVE_CONFIG`.
-4. **Bed Mesh:** `BED_MESH_CALIBRATE` → `SAVE_CONFIG`.
+### Test 5: Calibrare PID, Vref `LV8729V` & Z-Offset
+1. **PID Hotend (IMPORTANT — cu ventilatorul la 40–50%):** `M106 S115` apoi `PID_CALIBRATE HEATER=extruder TARGET=240` → `SAVE_CONFIG` *(la 100% ventilator cartușul stock nu poate menține temperatura)*.
+2. **PID Pat:** `PID_CALIBRATE HEATER=heater_bed TARGET=90` → `SAVE_CONFIG` *(pull-up verificat din schema `zmxxxp-re`: `pullup_resistor: 10000`)*.
+3. **Reglaj curent `LV8729V` pentru M300 Plus (`I = 2 × Vpot`, shunt 200 mΩ):**
+   - Stock: E = `0.4V` (`0.8A`), X/Y = `0.6V` (`1.2A`), Z = `1.0V` (`2.0A`).
+   - Recomandat pe M300 Plus (testat >1.000h de `harryz` fără layer shifts): **E = `0.6V` (`1.2A`), X/Y = `0.8V` (`1.6A`), Z = `1.0V` (`2.0A`)**.
+4. **Calibrare Z (Contact Probe / Z_MAX sau BLTouch opțional):**
+   - Pentru BLTouch pe placa stock: `PC7` = servo, `PE15` = `Z_MIN` (pe conectorul roșu al patului; opțional `R33`/`R34` → jumper 0 Ω).
+   - Curăță bine duza, rulează `G28`, poziționează deasupra centrului (`G1 X150 Y150 F3000`), rulează `PROBE` și folosește `Z_ENDSTOP_CALIBRATE` / `PROBE_CALIBRATE`, apoi `SAVE_CONFIG`.
+5. **Bed Mesh:** `BED_MESH_CALIBRATE` → `SAVE_CONFIG`.
 
 ---
 
