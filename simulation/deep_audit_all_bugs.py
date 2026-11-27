@@ -141,9 +141,22 @@ def audit_all():
         if b"\r\n" in sh.read_bytes():
             bugs.append(("HIGH", "SCRIPT_CRLF", f"scripts/{sh.name} contains Windows CRLF!"))
 
-    print("=== EXHAUSTIVE DEEP AUDIT (25 INVARIANT CLASSES) ===")
+    # 26-28. Stock perforated plate safety ([bed_tilt] instead of active [bed_mesh] with contact probe),
+    #        START_PRINT checks 'bed_mesh' in printer before printer.bed_mesh.profiles,
+    #        and POWER_LOSS=PE8 + SPI2_SCK=PB13 aliases documented.
+    if re.search(r"^\[bed_mesh\]", probe, re.M) and "Z_MIN_PROBE" in probe:
+        bugs.append(("HIGH", "PERFORATED_BED_MESH_CRASH_RISK",
+                     "probe_mesh.cfg enables [bed_mesh] 5x5 with stock contact probe (PC7) -> nozzle crashes on non-conductive perforated holes! Use [bed_tilt] on 5 pads by default."))
+    if "printer.bed_mesh.profiles" in start_block and "'bed_mesh' in printer" not in start_block:
+        bugs.append(("HIGH", "START_PRINT_BED_MESH_ATTR_CRASH",
+                     "macros.cfg accesses printer.bed_mesh.profiles without checking 'bed_mesh' in printer -> crashes when [bed_mesh] is disabled!"))
+    if "POWER_LOSS=PE8" not in pins or "SPI2_SCK=PB13" not in pins:
+        bugs.append(("LOW", "MISSING_EXP_BOARD_PINS",
+                     "board_pins.cfg missing POWER_LOSS=PE8 or SPI2 (ADXL345) pins verified on Display Exp Board schematics."))
+
+    print("=== EXHAUSTIVE DEEP AUDIT (28 INVARIANT CLASSES) ===")
     if not bugs:
-        print("RESULT: 0 BUGS FOUND! ALL 25/25 INVARIANT CHECKS PASSED.")
+        print("RESULT: 0 BUGS FOUND! ALL 28/28 INVARIANT CHECKS PASSED.")
         return 0
     print(f"RESULT: {len(bugs)} REAL BUG(S) FOUND:")
     for sev, code, msg in bugs:
