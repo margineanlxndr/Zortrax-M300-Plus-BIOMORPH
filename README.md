@@ -8,11 +8,15 @@ Complete, debugged Klipper conversion kit for **Zortrax M300 Plus** retaining 10
 
 - [`OPTION_B_GUIDE_AND_DEBUG.md`](OPTION_B_GUIDE_AND_DEBUG.md) — Step-by-step conversion guide, 8-bug audit vs. `klipper4m200`, and live hardware bring-up playbook (Romanian).
 - [`SIMULATION_10_RUNS_REPORT.md`](SIMULATION_10_RUNS_REPORT.md) — Full output from 10 emulated installation & fault-injection runs.
-- `klipper_config/` — Modular, validated Klipper configs (`300×300×300`, fixed `PA15/PC10/PC11` Z-MS pins, fixed Vishay `NTCS0603E3104FXT` thermistor curve, explicit `LV8729V` microstepping, contact Z-probe, OrcaSlicer & debug macros).
-- `scripts/` — Anti-brick U-Boot chainloader installer (`install_u-boot-mainline-safe.sh`), MIPI LCD re-init script (`klipperscreen_lcd_fix.sh`), and Xorg rotation config.
-- `simulation/run_10_simulations.py` — Executable validator & 10-scenario hardware bring-up emulator.
+- [`DEBUG_120_STATISTICS_REPORT.md`](DEBUG_120_STATISTICS_REPORT.md) — 240-run (120 Baseline vs. 120 Post-Fix) debug & safety audit statistics.
+- [`DEBUG_500_STATISTICS_REPORT.md`](DEBUG_500_STATISTICS_REPORT.md) — 1,000-run (500 Baseline vs. 500 Post-Fix) adversarial stress-test statistics (**1,250 total runs**, 0 remaining config/script bugs).
+- `klipper_config/` — Modular, validated Klipper configs (`300×300×300`, fixed `PA15/PC10/PC11` Z-MS pins, fixed Vishay `NTCS0603E3104FXT` thermistor curve, explicit `LV8729V` microstepping, `adc_voltage: 3.0` for `AD8495`, contact Z-probe, hardened OrcaSlicer & debug macros).
+- `scripts/` — Anti-brick U-Boot chainloader installer (`install_u-boot-mainline-safe.sh` with configurable `EMMC_DEV`, SHA256 & env size bounds checks), MIPI LCD re-init script (`klipperscreen_lcd_fix.sh`), and Xorg rotation + `FT6236` touch `TransformationMatrix` config.
+- `simulation/` — Executable validators & emulators (`run_10_simulations.py`, `stress_debug_120.py`, `stress_debug_500.py`) + JSON stats.
 
 ## Quick Verification
 ```bash
 python3 simulation/run_10_simulations.py
+python3 simulation/stress_debug_120.py POST_FIX
+python3 simulation/stress_debug_500.py POST_FIX_500
 ```
